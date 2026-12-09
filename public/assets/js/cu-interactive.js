@@ -1923,6 +1923,201 @@
     });
   }
 
+  function initBrainAndPopupFixes() {
+    // 1. /brain/agents "Watch Intro" video modal
+    document.querySelectorAll('[data-segment-button-clicked="Watch intro"]').forEach((btn) => {
+      if (btn.dataset.cuBoundIntro) return;
+      btn.dataset.cuBoundIntro = '1';
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const existing = document.querySelector('.cu-video-modal');
+        if (existing) existing.remove();
+        const modal = document.createElement('div');
+        modal.className = 'cu-video-modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-label', 'ClickUp Super Agents Intro');
+        modal.innerHTML =
+          '<div class="cu-video-modal-dialog">' +
+          '<button type="button" class="cu-video-modal-close" aria-label="Close video">&times;</button>' +
+          '<video controls autoplay playsinline src="/assets/videos/brain/subagents/subagents-hero-loop-tight-compact.mp4"></video>' +
+          '</div>';
+        const close = () => {
+          modal.remove();
+          document.removeEventListener('keydown', onEsc);
+        };
+        const onEsc = (ev) => { if (ev.key === 'Escape') close(); };
+        modal.querySelector('.cu-video-modal-close').addEventListener('click', close);
+        modal.addEventListener('click', (ev) => { if (ev.target === modal) close(); });
+        document.addEventListener('keydown', onEsc);
+        document.body.appendChild(modal);
+      });
+    });
+
+    // 2. /brain/artifacts showcase pill tabs + Expand full-view modal
+    const artifactPrompts = {
+      views: {
+        prompt: 'Create a prioritized sprint view grouping urgent blockers and overdue milestones across engineering teams.',
+        demo: '/assets/artifacts-demos/project-vitals.html',
+        title: 'Project Vitals — ClickUp Artifact View',
+      },
+      dashboards: {
+        prompt: 'Build an executive campaign performance dashboard comparing live spend, ROAS, and channel conversions.',
+        demo: '/assets/artifacts-demos/campaign-performance.html',
+        title: 'Campaign Performance — ClickUp Artifact Dashboard',
+      },
+      apps: {
+        prompt: "Build an app that shows who's over capacity this week and simulates rebalancing the work across teams.",
+        demo: '/assets/artifacts-demos/team-capacity-planning.html',
+        title: 'Team Capacity Planning — ClickUp Artifact App',
+      },
+      slides: {
+        prompt: 'Generate an all-hands slide deck summarizing Q3 highlights, launches, and upcoming roadmap milestones.',
+        demo: '/assets/artifacts-demos/all-hands-deck.html',
+        title: 'All-Hands Deck — ClickUp Artifact Slides',
+      },
+      'web pages': {
+        prompt: 'Design an interactive agency landing page with case studies, deliverables, and a live inquiry section.',
+        demo: '/assets/artifacts-demos/agency-landing-page.html',
+        title: 'Agency Landing Page — ClickUp Artifact Web Page',
+      },
+    };
+    let activeArtifactDemo = artifactPrompts.apps;
+    const artifactPillBtns = [...document.querySelectorAll('.ArtifactsWorkspaceHero_prompt__QgjfD')];
+    const promptTextEl = document.querySelector('.ArtifactsWorkspaceHero_qText__Y6_Y6');
+    if (artifactPillBtns.length > 0) {
+      artifactPillBtns.forEach((btn) => {
+        if (btn.dataset.cuBoundArtTab) return;
+        btn.dataset.cuBoundArtTab = '1';
+        btn.addEventListener('click', () => {
+          const key = (btn.textContent || '').trim().toLowerCase();
+          artifactPillBtns.forEach((b) => {
+            const on = b === btn;
+            b.setAttribute('aria-pressed', String(on));
+            b.classList.toggle('is-active', on);
+          });
+          if (artifactPrompts[key]) {
+            activeArtifactDemo = artifactPrompts[key];
+            if (promptTextEl) promptTextEl.textContent = activeArtifactDemo.prompt;
+          }
+        });
+      });
+    }
+    document.querySelectorAll('.ArtifactsWorkspaceHero_open__SGTU3').forEach((btn) => {
+      if (btn.dataset.cuBoundExpand) return;
+      btn.dataset.cuBoundExpand = '1';
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const existing = document.querySelector('.cu-artifact-expand-modal');
+        if (existing) existing.remove();
+        const modal = document.createElement('div');
+        modal.className = 'cu-artifact-expand-modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-label', activeArtifactDemo.title);
+        modal.innerHTML =
+          '<div class="cu-artifact-expand-dialog">' +
+          '<div class="cu-artifact-expand-bar"><span>' + activeArtifactDemo.title + '</span>' +
+          '<button type="button" class="cu-artifact-expand-close" aria-label="Close full view">&times;</button></div>' +
+          '<iframe class="cu-artifact-expand-frame" src="' + activeArtifactDemo.demo + '" title="' + activeArtifactDemo.title + '"></iframe>' +
+          '</div>';
+        const close = () => {
+          modal.remove();
+          document.removeEventListener('keydown', onEsc);
+        };
+        const onEsc = (ev) => { if (ev.key === 'Escape') close(); };
+        modal.querySelector('.cu-artifact-expand-close').addEventListener('click', close);
+        modal.addEventListener('click', (ev) => { if (ev.target === modal) close(); });
+        document.addEventListener('keydown', onEsc);
+        document.body.appendChild(modal);
+      });
+    });
+
+    // 3. /brain/creative-studio CTA & mode cards
+    document.querySelectorAll('button.hero-cta').forEach((btn) => {
+      if (btn.dataset.cuBoundHeroCta) return;
+      btn.dataset.cuBoundHeroCta = '1';
+      btn.addEventListener('click', () => { window.location.href = '/signup'; });
+    });
+    const csModeBtns = [...document.querySelectorAll('button[aria-pressed]')].filter((b) =>
+      /make a video clip|make an image|add music or voice|edit this project with ai/i.test((b.textContent || '').trim())
+    );
+    if (csModeBtns.length > 0) {
+      csModeBtns.forEach((btn) => {
+        if (btn.dataset.cuBoundCsMode) return;
+        btn.dataset.cuBoundCsMode = '1';
+        btn.addEventListener('click', () => {
+          csModeBtns.forEach((b) => {
+            const on = b === btn;
+            b.setAttribute('aria-pressed', String(on));
+            b.style.borderColor = on ? '#ffffff' : '';
+            b.style.color = on ? '#ffffff' : '';
+          });
+        });
+      });
+    }
+
+    // 4. /brain/max Download CTA -> /download
+    document.querySelectorAll('.BrainMaxDownloadCta_ctaButton__giWNx').forEach((btn) => {
+      if (btn.dataset.cuBoundDl) return;
+      btn.dataset.cuBoundDl = '1';
+      btn.addEventListener('click', () => { window.location.href = '/download'; });
+    });
+
+    // 5. /brain/pricing & /pricing plan buttons + tooltip popovers
+    document.querySelectorAll('button.NewPlansCards_new-plans__cta__EONrq, button[data-segment-button-clicked^="Get Started"]').forEach((btn) => {
+      if (btn.dataset.cuBoundPlanCta) return;
+      btn.dataset.cuBoundPlanCta = '1';
+      btn.addEventListener('click', () => {
+        const label = (btn.textContent || '').trim().toLowerCase();
+        window.location.href = label.includes('contact') ? '/contact/contact-sales' : '/signup';
+      });
+    });
+    document.querySelectorAll('button.NewPlansCards_new-plans__max-sales-link__fDnyp').forEach((btn) => {
+      if (btn.dataset.cuBoundSales) return;
+      btn.dataset.cuBoundSales = '1';
+      btn.addEventListener('click', () => { window.location.href = '/contact/contact-sales'; });
+    });
+
+    let activeTipEl = null;
+    let activeTipBtn = null;
+    const closePricingTip = () => {
+      if (activeTipEl) { activeTipEl.remove(); activeTipEl = null; }
+      if (activeTipBtn) { activeTipBtn.setAttribute('aria-expanded', 'false'); activeTipBtn = null; }
+    };
+    document.querySelectorAll('.NewPlansCards_np-tip__trigger__b7_NO').forEach((btn) => {
+      if (btn.dataset.cuBoundTip) return;
+      btn.dataset.cuBoundTip = '1';
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const wasOpen = activeTipBtn === btn;
+        closePricingTip();
+        if (wasOpen) return;
+        const label = (btn.textContent || '').trim();
+        const tip = document.createElement('div');
+        tip.className = 'cu-pricing-tip-popover';
+        tip.setAttribute('role', 'dialog');
+        tip.setAttribute('aria-label', label);
+        tip.textContent = label + ' — Included in this ClickUp plan with workspace-wide controls, permissions, and usage tracking.';
+        document.body.appendChild(tip);
+        const r = btn.getBoundingClientRect();
+        const tr = tip.getBoundingClientRect();
+        const left = Math.max(12, Math.min(window.innerWidth - tr.width - 12, r.left + r.width / 2 - tr.width / 2));
+        const top = r.top - tr.height - 8 > 96 ? r.top - tr.height - 8 : r.bottom + 8;
+        tip.style.left = left + 'px';
+        tip.style.top = top + 'px';
+        btn.setAttribute('aria-expanded', 'true');
+        activeTipEl = tip;
+        activeTipBtn = btn;
+      });
+    });
+    document.addEventListener('click', (e) => {
+      if (activeTipEl && !activeTipEl.contains(e.target) && e.target !== activeTipBtn) closePricingTip();
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePricingTip(); });
+  }
+
   initGenericTabsAndAccordions();
   initSignupEmailCapture();
+  initBrainAndPopupFixes();
 })();

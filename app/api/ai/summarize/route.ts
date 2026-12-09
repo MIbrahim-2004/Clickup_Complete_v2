@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { runAiCompletion } from "@/lib/ai/provider";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function POST(request: Request) {
@@ -36,7 +39,8 @@ export async function POST(request: Request) {
   const result = await runAiCompletion(
     "Summarize the task in two short sentences.",
     `${task.task_name}\n${String(task.details ?? "").slice(0, 5000)}`,
-    body.provider
+    body.provider,
+    { mode: "summarize" }
   );
 
   if (!result.ok) {
@@ -50,5 +54,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: result.error }, { status: 502 });
   }
 
-  return NextResponse.json({ summary: result.text, provider: result.provider });
+  return NextResponse.json({
+    summary: result.text,
+    provider: result.provider,
+    model: result.model,
+    sample: !result.connected,
+  });
 }

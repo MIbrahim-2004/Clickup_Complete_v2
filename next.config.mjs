@@ -8,7 +8,15 @@ const compiling = process.env.NEXT_BUILD_PHASE === "compile";
 const nextConfig = {
   productionBrowserSourceMaps: false,
   outputFileTracingExcludes: {
-    "*": ["./marketing-pages/**/*", "./public/assets/**/*"],
+    "*": [
+      "./public/assets/**/*",
+      "./tests/**/*",
+      "./docs/**/*",
+      "./supabase/**/*",
+    ],
+  },
+  outputFileTracingIncludes: {
+    "/api/marketing-render/[[...slug]]": ["./marketing-pages/**/*"],
   },
   experimental: {
     cpus: 1,

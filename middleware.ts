@@ -62,10 +62,12 @@ function safeNextDestination(value: string | null) {
 }
 
 function resolveOriginBase(request: NextRequest) {
-  const host =
-    request.headers.get("host") || request.headers.get("x-forwarded-host");
+  const rawHost =
+    request.headers.get("host") || request.headers.get("x-forwarded-host") || "";
+  const host = rawHost.split(",")[0].trim();
+  const rawProto = request.headers.get("x-forwarded-proto") || "";
   const proto =
-    request.headers.get("x-forwarded-proto") ||
+    rawProto.split(",")[0].trim() ||
     request.nextUrl.protocol.replace(/:$/, "") ||
     "http";
   return host ? `${proto}://${host}` : request.nextUrl.origin;
@@ -135,7 +137,7 @@ export async function middleware(request: NextRequest) {
       return rewriteWithCookies(request, "/api/marketing-render", []);
     }
     if (isProtectedPath(pathname)) {
-      return NextResponse.redirect(new URL("/login", request.url));
+      return sameOriginRedirect(request, "/login", []);
     }
     return NextResponse.next();
   }

@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { runAiCompletion } from "@/lib/ai/provider";
+import { runPythonGeminiAgent, type BrainChatTurn, type BrainCitation } from "@/lib/ai/pythonBridge";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -13,17 +16,20 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => ({}))) as {
     message?: string;
+    model?: string;
     provider?: string;
     workspaceId?: string;
     mode?: "chat" | "writer" | "fields";
+    history?: Array<{ role?: string; content?: string }>;
   };
+
   const message = (body.message ?? "").trim();
   if (!message) {
     return NextResponse.json({ error: "Write a message first." }, { status: 400 });
   }
 
   // Gather lightweight workspace RAG citations (respects RLS for the authenticated user)
-  const citations: Array<{ type: "task" | "doc"; id: string; title: string; meta: string }> = [];
+  const citations: BrainCitation[] = [];
   if (body.workspaceId && UUID_RE.test(body.workspaceId)) {
     const { data: spaces } = await supabase
       .from("spaces")
@@ -40,7 +46,7 @@ export async function POST(request: Request) {
           .in("list_id", listIds)
           .is("deleted_at", null)
           .order("updated_at", { ascending: false })
-          .limit(8);
+          .limit(10);
         for (const t of tasks ?? []) {
           citations.push({
             type: "task",
@@ -68,52 +74,37 @@ export async function POST(request: Request) {
     }
   }
 
-  const contextBlock =
-    citations.length > 0
-      ? `\n\nWorkspace context:\n${citations
-          .map((c, idx) => `[${idx + 1}] (${c.type}) ${c.title} — ${c.meta}`)
-          .join("\n")}`
-      : "";
+  const sanitizedHistory: BrainChatTurn[] = Array.isArray(body.history)
+    ? body.history
+        .filter((h) => h && typeof h.content === "string" && h.content.trim().length > 0)
+        .slice(-16)
+        .map((h) => ({
+          role: h.role === "assistant" ? "assistant" : "user",
+          content: String(h.content).slice(0, 4000),
+        }))
+    : [];
 
-  const systemPrompt =
-    body.mode === "writer"
-      ? "You are ClickUp Brain AI Writer. Produce crisp, structured workspace prose, specs, or standup notes."
-      : body.mode === "fields"
-        ? "You are ClickUp Brain AI Fields. Extract concise key takeaways, risk level, and next step in 3 bullet lines."
-        : "You are ClickUp Brain, a concise workspace productivity assistant. Reference relevant workspace tasks or docs by [number] when helpful.";
-
-  const result = await runAiCompletion(
-    systemPrompt,
-    `${message.slice(0, 3500)}${contextBlock}`,
-    body.provider
-  );
+  const result = await runPythonGeminiAgent({
+    message: message.slice(0, 4500),
+    model: body.model || "gemini-flash-3.5",
+    mode: body.mode || "chat",
+    history: sanitizedHistory,
+    workspaceContext: citations,
+  });
 
   if (!result.ok) {
-    if (!result.connected) {
-      const citedLine =
-        citations.length > 0
-          ? ` Grounded on ${citations.length} workspace item(s): ${citations
-              .slice(0, 3)
-              .map((c, i) => `[${i + 1}] ${c.title}`)
-              .join(", ")}.`
-          : "";
-      return NextResponse.json({
-        reply: `ClickUp Brain (local demo mode — configure GEMINI_API_KEY, OPENAI_API_KEY, or ANTHROPIC_API_KEY for live LLM): Summary for "${message.slice(0, 120)}".${citedLine}`,
-        provider: body.provider || "local",
-        connected: false,
-        citations,
-      });
-    }
     return NextResponse.json(
-      { error: `${result.error} Live model is not connected.` },
-      { status: 502 }
+      { error: result.error || "ClickUp Brain request failed." },
+      { status: result.connected ? 502 : 500 }
     );
   }
 
   return NextResponse.json({
-    reply: result.text,
-    provider: result.provider,
-    connected: true,
+    reply: result.reply,
+    model: result.model,
+    apiModel: result.apiModel,
+    provider: "gemini",
+    connected: result.connected,
     citations,
   });
 }

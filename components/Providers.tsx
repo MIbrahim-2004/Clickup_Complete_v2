@@ -1,11 +1,11 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
 import { MotionConfig } from "motion/react";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { Toaster } from "sonner";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import queryClient from "@/app/lib/react-query";
 import { DataProvider } from "@/context/DataProvider/DataProvider";
 import { UserProvider } from "@/context/DataProvider/UserDataProvider";
@@ -14,6 +14,17 @@ import { TaskFormProvider } from "@/context/FormProviders/TaskFormProvider";
 import { UserProfileFormProvider } from "@/context/FormProviders/UserProfileFormProvider";
 import { ThemeProvider, useTheme } from "@/context/ThemeProvider/ThemeProvider";
 import { AuthGuard } from "@/app/(auth)/_components/AuthGuard";
+
+const ReactQueryDevtools =
+  process.env.NODE_ENV === "development"
+    ? dynamic(
+        () =>
+          import("@tanstack/react-query-devtools").then(
+            (mod) => mod.ReactQueryDevtools
+          ),
+        { ssr: false }
+      )
+    : () => null;
 
 function ThemedToaster() {
   const { mode } = useTheme();
